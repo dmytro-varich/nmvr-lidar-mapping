@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <sdf version='1.9'>
-  <model name='x500_lidar'>
+  <model name='x500_custom'>
     <include merge='true'>
       <uri>model://x500_base</uri>
     </include>
@@ -81,7 +81,6 @@
       name="gz::sim::systems::MotorFailureSystem">
     </plugin>
 
-    <!-- Downward-facing 3D LiDAR for Terrain Mapping -->
     <link name="lidar_link">
       <pose relative_to="base_link">0 0 -0.08 0 0 0</pose>
 
@@ -95,8 +94,9 @@
       </inertial>
 
       <sensor name="gpu_lidar" type="gpu_lidar">
+        <pose>0 0 0 0 1.57079632679 0</pose>
         <update_rate>10</update_rate>
-        <topic>lidar</topic>
+        <topic>/lidar</topic>
         <gz_frame_id>lidar_link</gz_frame_id>
 
         <ray>
@@ -127,7 +127,6 @@
       </sensor>
     </link>
 
-    <!-- Fixed LiDAR mount attached to the drone frame -->
     <joint name="lidar_joint" type="fixed">
       <parent>base_link</parent>
       <child>lidar_link</child>

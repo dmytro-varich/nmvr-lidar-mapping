@@ -94,7 +94,7 @@
       </inertial>
 
       <sensor name="gpu_lidar" type="gpu_lidar">
-        <pose>0 0 0 0 1.57079632679 0</pose>
+        <pose>0 0 0 0 0 0</pose>
         <update_rate>10</update_rate>
         <topic>/lidar</topic>
         <gz_frame_id>lidar_link</gz_frame_id>

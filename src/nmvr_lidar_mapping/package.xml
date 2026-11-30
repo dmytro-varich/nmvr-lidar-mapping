@@ -3,7 +3,7 @@
 <package format="3">
   <name>nmvr_lidar_mapping</name>
   <version>0.0.0</version>
-  <description>TODO: Package description</description>
+  <description>Build an OctoMap from simulated Gazebo LiDAR scans.</description>
   <maintainer email="root@todo.todo">root</maintainer>
   <license>TODO: License declaration</license>
 
@@ -26,6 +26,8 @@
 
   <exec_depend>sensor_msgs_py</exec_depend>
   <exec_depend>python3-numpy</exec_depend>
+
+  <exec_depend>octomap_server</exec_depend>
 
   <export>
     <build_type>ament_python</build_type>

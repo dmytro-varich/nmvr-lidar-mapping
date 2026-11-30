@@ -1,9 +1,11 @@
 """Filter invalid and out-of-range lidar measurements."""
 
 import math
+from pathlib import Path
 
 import numpy as np
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from sensor_msgs.msg import PointCloud2
@@ -20,17 +22,15 @@ class CloudFilter(Node):
         self.declare_parameter("output_topic", "/mapping/points_filtered")
         self.declare_parameter("min_range", 0.2)
         self.declare_parameter("max_range", 50.0)
+        capture_flag = self.declare_parameter("capture_flag", "").value
+        self.capture_flag = Path(capture_flag) if capture_flag else None
 
         input_topic = self.get_parameter("input_topic").value
         output_topic = self.get_parameter("output_topic").value
         self.min_range = float(self.get_parameter("min_range").value)
         self.max_range = float(self.get_parameter("max_range").value)
 
-        if (
-            not math.isfinite(self.min_range)
-            or not math.isfinite(self.max_range)
-            or not 0.0 <= self.min_range < self.max_range
-        ):
+        if not (0.0 <= self.min_range < self.max_range and math.isfinite(self.max_range)):
             raise ValueError("Ranges must satisfy 0 <= min_range < max_range.")
 
         self.publisher = self.create_publisher(
@@ -53,6 +53,9 @@ class CloudFilter(Node):
 
     def filter_cloud(self, message):
         """Keep finite points within the configured sensor range."""
+        if self.capture_flag is not None and not self.capture_flag.is_file():
+            return
+
         field_names = {field.name for field in message.fields}
         if not {"x", "y", "z"}.issubset(field_names):
             self.get_logger().error(
@@ -61,36 +64,17 @@ class CloudFilter(Node):
             )
             return
 
-        points = point_cloud2.read_points(
-            message,
-            field_names=("x", "y", "z"),
-            skip_nans=False,
-        )
+        points = point_cloud2.read_points(message, field_names=("x", "y", "z"), skip_nans=False)
+        xyz = np.column_stack([points[axis].reshape(-1) for axis in ("x", "y", "z")])
 
-        xyz = np.column_stack((
-            points["x"].reshape(-1),
-            points["y"].reshape(-1),
-            points["z"].reshape(-1),
-        ))
-
-        # Remove NaN and infinity before calculating distances.
+        # Odstráň neplatné hodnoty pred výpočtom vzdialenosti.
         finite_xyz = xyz[np.isfinite(xyz).all(axis=1)]
-
-        squared_distance = np.sum(
-            finite_xyz.astype(np.float64) ** 2,
-            axis=1,
-        )
-        in_range = (
-            (squared_distance >= self.min_range ** 2)
-            & (squared_distance <= self.max_range ** 2)
-        )
+        squared_distance = np.square(finite_xyz, dtype=np.float64).sum(axis=1)
+        in_range = (squared_distance >= self.min_range ** 2) & (squared_distance <= self.max_range ** 2)
         filtered_xyz = finite_xyz[in_range]
 
-        # OctoMap needs XYZ coordinates; intensity is not retained here.
-        output = point_cloud2.create_cloud_xyz32(
-            message.header,
-            filtered_xyz,
-        )
+        # OctoMap používa súradnice XYZ, intenzitu odrazu nepotrebuje.
+        output = point_cloud2.create_cloud_xyz32(message.header, filtered_xyz)
         output.is_dense = True
         self.publisher.publish(output)
 
@@ -108,7 +92,7 @@ def main(args=None):
     try:
         node = CloudFilter()
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         if node is not None:

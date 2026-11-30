@@ -6,6 +6,7 @@ from geometry_msgs.msg import TransformStamped
 from gz.msgs10.pose_v_pb2 import Pose_V
 from gz.transport13 import Node as GazeboNode
 import rclpy
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from tf2_ros import TransformBroadcaster
 
@@ -36,7 +37,7 @@ class GazeboPoseTF(Node):
         if not self.gz_node.subscribe(Pose_V, topic, self.receive_pose):
             raise RuntimeError(f"Could not subscribe to Gazebo topic: {topic}")
 
-        # Use a ROS callback to publish data received by Gazebo threads.
+        # Dáta z vlákna Gazeba zverejní časovač ROS.
         self.timer = self.create_timer(0.02, self.publish_pending)
         self.get_logger().info(
             f"Waiting for '{self.model_name}' on {topic}"
@@ -96,7 +97,7 @@ def main(args=None):
     try:
         node = GazeboPoseTF()
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         if node is not None:

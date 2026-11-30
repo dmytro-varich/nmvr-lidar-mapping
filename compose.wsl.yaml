@@ -1,40 +1,23 @@
+name: nmvr-lidar-wsl
+
 services:
   ros2_jazzy:
     build:
       context: .
       dockerfile: Dockerfile.wsl
-
-    image: ros2_jazzy_dev
-    container_name: ros2_jazzy_container
-
+    image: nmvr-mapping:local
+    container_name: nmvr_mapping
     network_mode: host
-
     environment:
-      DISPLAY: "${DISPLAY}"
+      DISPLAY: "${DISPLAY:-:0}"
       QT_X11_NO_MITSHM: "1"
       QT_QPA_PLATFORM: xcb
-
     volumes:
-      # Share the project with the container.
+      # Výsledné mapy zostávajú v priečinku projektu.
       - ./:/workspace
-
-      # Connect graphical applications to the WSLg X11 server.
+      # Gazebo a RViz používajú X11 server WSLg.
       - /mnt/wslg/.X11-unix:/tmp/.X11-unix:rw
-
-      # Provide Windows GPU libraries to Linux applications.
       - /usr/lib/wsl:/usr/lib/wsl:ro
-
     devices:
       - /dev/dxg:/dev/dxg
-
     working_dir: /workspace
-    stdin_open: true
-    tty: true
-
-    # Add WSL GPU libraries while preserving the ROS library paths.
-    command:
-      - bash
-      - -c
-      - |
-        export LD_LIBRARY_PATH="/usr/lib/wsl/lib:$${LD_LIBRARY_PATH}"
-        exec bash

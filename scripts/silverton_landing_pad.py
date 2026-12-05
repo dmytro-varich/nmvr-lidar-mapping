@@ -1,4 +1,4 @@
-"""Vytvor dočasnú pristávaciu plochu v simulácii Silverton."""
+"""Create a temporary landing area in the Silverton simulation."""
 
 import math
 from pathlib import Path
@@ -57,7 +57,7 @@ def terrain_range(scene, x, y):
     heightmap = ET.parse(scene).find(".//visual/geometry/heightmap")
     width, depth, scale = map(float, heightmap.findtext("size").split())
     cx, cy, base = map(float, heightmap.findtext("pos").split())
-    # Zohľadni celý pôdorys plošiny a susedné pixely výškovej mapy.
+    # Take into account the entire platform floor plan and the adjacent pixels of the elevation map
     with Image.open(scene.parent / heightmap.findtext("uri")) as image:
         col = (x - cx + width / 2) * (image.width - 1) / width
         row = (cy - y + depth / 2) * (image.height - 1) / depth
@@ -84,7 +84,7 @@ def create_pad(listener, scene, landing_id):
     node = Node()
     x, y, z = drone_position(node)
     lat, lon = float(current["lat"]), float(current["lon"])
-    # Posuň skutočnú polohu dronu o rozdiel medzi GPS polohou a cieľom PX4.
+    # Move the drone's actual position by the difference between the GPS position and the PX4 target.
     x += math.radians(float(target["lon"]) - lon) * 6386100 * math.cos(math.radians(lat))
     y += math.radians(float(target["lat"]) - lat) * 6359140
     if not all(map(math.isfinite, (x, y, z))):

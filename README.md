@@ -1,66 +1,237 @@
-# Letecké mapovanie pomocou LiDAR-u
+# nmvr-lidar-mapping
 
-PX4 SITL a Gazebo simulujú dron. ROS 2 filtruje body z LiDAR-u a OctoMap z nich vytvára 3D mapu. Poloha dronu pochádza zo simulátora.
+![Introduction](assets/project_intro.png)
 
-## Spustenie na Windows
+<details>
+  <summary><strong>Table of Contents</strong></summary>
 
-Potrebuješ **WSL 2 s Ubuntu a WSLg**, **Docker Desktop 4.34 alebo novší** a **QGroundControl** vo Windows. V Docker Desktop zapni integráciu WSL pre Ubuntu a **Settings → Resources → Network → Enable host networking**. V QGroundControl nechaj zapnuté automatické pripojenie cez UDP (port 14550).
+- [Overview](#overview)
+- [Technology Stack](#technology-stack)
+- [Project Structure](#project-structure)
+- [Architecture](#architecture)
+- [Custom Drone](#custom-drone)
+- [Used Maps](#used-maps)
+- [Mission Plans](#mission-plans)
+- [ROS2 Packages](#ros2-packages)
+- [Prerequisites](#prerequisites)
+- [Install](#install)
+- [Usage](#usage)
+- [Results](#results)
+- [Demo](#demo)
+- [Conclusion](#conclusion)
+- [Contributors](#contributors)
+- [License](#license)
+- [Troubleshooting](#troubleshooting)
 
-Klonuj repozitár do domovského priečinka Ubuntu vo WSL, aby mal projekt prístup ku grafike cez WSLg a k súborom kontajnera:
+</details>
+
+## Overview
+
+<table>
+<tr>
+<td>
+
+This project focuses on the development of an autonomous aerial LiDAR mapping system based on a custom quadcopter powered by **PX4-Autopilot** and integrated with **ROS 2**.
+
+The system enables a drone to autonomously execute predefined flight missions created and configured using **QGroundControl (QGC)**. Once uploaded to the PX4 flight controller, these missions are executed autonomously while the drone collects LiDAR sensor data to reconstruct the surrounding environment as a three-dimensional (3D) map.
+
+The collected point cloud data is processed using ROS 2 and converted into a 3D occupancy map with **OctoMap**.
+
+The project combines mission planning with QGroundControl, autonomous flight control using PX4, robotic middleware, LiDAR data processing, and 3D environment mapping into a unified system.
+
+</tr>
+</td>
+</table>
+
+## Technology Stack
+
+The project uses the following technologies and tools:
+
+| Technology | Purpose |
+|---|---|
+| **PX4-Autopilot** | Flight control and autonomous mission execution |
+| **QGroundControl (QGC)** | Drone configuration and mission planning |
+| **ROS 2** | Communication between software components and sensor data processing |
+| **Gazebo** | Drone and environment simulation |
+| **ros_gz_bridge** | Communication bridge between Gazebo Transport and ROS 2 |
+| **OctoMap** | 3D occupancy map generation using LiDAR data |
+| **RViz2** | Visualization of point clouds and 3D maps |
+| **PCL (Point Cloud Library)** | Point cloud processing and filtering |
+| **Python** | Development of ROS 2 packages and processing components |
+
+## Project Structure
+
+```yaml
+BP-Varich/
+├── bp_varich_benchmark_experiments/       # Main ROS2 package with source code, configs, and scripts
+│   ├── assets/                            # Assets for documentation and presentations
+│   ├── benchmarks/                        # Benchmarking scripts
+│   ├── bp_varich_benchmark_experiments/   # Core package modules (adapters, nodes, metrics, etc.)
+│   ├── launch/                            # ROS2 launch scripts
+│   ├── resource/                          # Package resources
+│   ├── templates/                         # Configuration templates
+│   └── test/                              # Unit and style tests
+├── docs/                                  # Project documentation (markdown files, media)
+│   ├── media/                             # Images and diagrams for documentation
+│   └── *.md                               # Markdown documentation files
+├── experiments/                           # Experiment configurations, assets, tools and results
+│   ├── apriltag/                          # Apriltag detection experiment
+│   ├── dnn_inference/                     # DNN Inference experiment
+│   └── visual_slam/                       # Visual SLAM experiment
+├── presentations/                         # Slides and presentation materials
+├── thesis/                                # Bachelor's thesis and related materials
+├── tools/                                 # Utility scripts (bash, python)
+├── LICENSE                                # License file
+├── README.md                              # Project readme
+└── pyproject.toml                         # Project configuration
+```
+
+## Architecture
+
+```mermaid
+flowchart TB
+    QGC["QGroundControl<br/>Mission Planning"]
+    PX4["PX4 Autopilot<br/>Flight Control"]
+    GZ["Gazebo Simulation"]
+    LIDAR["LiDAR Sensor"]
+    BRIDGE["ros_gz_bridge"]
+    ROS["ROS 2"]
+    PC["Point Cloud Processing"]
+    OCTO["OctoMap"]
+    RVIZ["RViz2"]
+    MAP["3D Map (.ot)"]
+
+    QGC -->|Mission Plan| PX4
+    PX4 -->|Control| GZ
+    GZ --> LIDAR
+    LIDAR --> BRIDGE
+    BRIDGE -->|PointCloud2| ROS
+    ROS --> PC
+    PC --> OCTO
+    OCTO --> RVIZ
+    OCTO --> MAP
+```
+
+...
+
+## Custom Drone
+
+The custom drone is based on the [PX4 X500](https://px4.io/project/s500-v2-2/) quadcopter model. A downward-facing 3D GPU LiDAR sensor has been added beneath the drone to capture point-cloud data for mapping. The sensor publishes its data on the `/lidar` topic at 10 Hz.
+
+<div align="center">
+    <img src="assets/custom_drone.png" alt="Drone" width="400">
+    <div style="text-align: center; font-size: 12px; color: gray; margin-top: 4px;">
+       PX4 X500 with 3D GPU LiDAR
+    </div>
+</div>
+
+## Used Maps
+
+...
+
+## Mission Plans
+
+...
+
+## ROS2 Packages
+
+...
+
+## Prerequisites
+
+The project uses Docker and includes **ROS 2 Jazzy**, **PX4 SITL**, **Gazebo**, and their dependencies. No direct installation of these tools on the host machine is required.
+
+### Operating System
+
+| Platform | Requirements |
+|---|---|
+| **Linux** | Ubuntu 22.04 / 24.04 or Linux Mint 21 / 22 (X11 recommended) |
+| **Windows** | Windows 11 with WSL2 and WSLg enabled |
+
+### Required Software
+
+| Software | Requirements / Purpose |
+|---|---|
+| **Docker Engine** | v24.0 or later |
+| **Docker Compose** | v2 |
+| **Git** | Required to clone the repository |
+| **x11-xserver-utils** | Required on Linux for GUI forwarding (`xhost`) |
+
+<details><summary><strong>Linux-specific configuration</strong></summary>
+
+To run Docker without `sudo`, add your user to the `docker` group:
 
 ```bash
-cd ~
+sudo usermod -aG docker $USER
+```
+
+Log out and back in to apply the changes.
+
+</details>
+  
+### Hardware and Graphics
+
+| Component | Requirements |
+|---|---|
+| **RAM** | 8 GB minimum; 16 GB recommended |
+| **Disk Space** | 15–20 GB of free space |
+| **Intel / AMD GPU (Linux)** | Mesa drivers with `/dev/dri` access |
+| **NVIDIA GPU (Linux)** | Proprietary drivers and NVIDIA Container Toolkit |
+| **WSL2 GPU (Windows)** | Updated Windows GPU drivers with WSLg support (`/dev/dxg`) |
+
+## Install
+
+```bash
+# Clone the repository
 git clone https://github.com/dmytro-varich/nmvr-lidar-mapping.git
 cd nmvr-lidar-mapping
-docker compose -f compose.wsl.yaml up -d --build
+
+# Build the Docker image and start the container
+docker compose up -d --build
+
+# Enter the ROS 2 container
+docker compose exec ros2_jazzy bash
+
+# Source the ROS 2 environment
+source /opt/ros/jazzy/setup.bash
+
+# Build the ROS 2 workspace
+colcon build --symlink-install
+
+# Source the workspace
+source install/setup.bash
 ```
 
-Prvá zostava stiahne ROS 2 Jazzy s Gazebo a RViz a skompiluje PX4 SITL. Lokálna inštalácia ROS nie je potrebná.
+## Usage
 
-Gazebo načíta svety z priečinka `worlds/`. Tráva a stromy pre les sú súčasťou `models/`, takže hotový kontajner pri otvorení scény nepotrebuje sťahovať modely z Fuel. Zdroje a licencie sú uvedené v [prehľade prevzatých zdrojov](worlds/THIRD_PARTY.md).
+...
 
-## Let a uloženie mapy
+## Results
 
-Spusti jeden z príkazov z koreňového priečinka projektu vo WSL:
+...
 
-```bash
-./scripts/scan.sh start default  --plan default_mission          --output default_01
-./scripts/scan.sh start forest   --plan forest_footprint         --output forest_01
-./scripts/scan.sh start walls    --plan walls_footprint          --output walls_01
-./scripts/scan.sh start Silverton --plan silverton_terrain_survey --output silverton_01
-```
+## Demo
 
-1. Počkaj na pripojenie QGroundControl. V **Plan Flight → File → Open** otvor súbor `.plan` podľa cesty v termináli a stlač **Upload**.
-2. Keď QGroundControl zobrazí **Ready To Fly**, stlač **Exit Plan → Start Mission**. Zber bodov sa spustí pri vzlete.
-3. Po pristátí počkaj na `Saved: maps/<názov>.ot` a otvorenie RViz. Pred ďalším letom ukonči simuláciu cez **Ctrl+C**. Pre ďalšiu mapu použi nový názov v `--output`.
+...
 
-`default_mission` je pôvodná misia. `forest_footprint` sleduje tvar lesnej scény po ôsmich pásoch. `walls_footprint` prechádza plochou 100 × 100 m po jedenástich pásoch. `silverton_terrain_survey` prechádza približne 192 × 84 m veľkou časťou terénu po siedmich pásoch s výškou bodov podľa reliéfu. V Silverton môžeš použiť ručné **Land**. Ak je cieľ na teréne a dron je ešte nad ním, simulátor pri cieli vytvorí rovnú pristávaciu plošinu.
+## Conclusion
 
-Vlastnú trasu môžeš vytvoriť v QGroundControl po spustení bez `--plan`, uložiť do `missions/` a vybrať pri ďalšom lete. Pri prehliadke scény pomôže:
+...
 
-```bash
-docker exec nmvr_mapping python3 /workspace/scripts/inspect_world.py \
-  /workspace/worlds/forest.sdf --summary
-```
+## Contributors
 
-## Zobrazenie hotovej mapy
+- **Dmytro Varich** ([GitHub](https://github.com/dmytro-varich), [LinkedIn](https://sk.linkedin.com/in/dvar1ch))
+- **Daniil Sputai** ([GitHub](https://github.com/Sputaiok1925), [LinkedIn](https://sk.linkedin.com/in/daniil-sputai-69b447318))
 
-```bash
-./scripts/scan.sh view forest_01
-```
+## License
 
-V RViz vyber jeden režim zobrazenia. **OctoMap** ukazuje stredy buniek a **Voxel Boxes (0.20 m)** zobrazuje kocky s pevnou hranou 0,20 m a farbou podľa výšky. **Occupied Voxels** používa skutočné rozmery obsadených buniek. Všetky režimy čítajú rovnaký súbor `.ot`.
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-Mapy sa ukladajú do miestneho priečinka `maps/`. Plány, skripty a scény sú v kontajneri dostupné cez `/workspace`. Aktualizácia týchto súborov nevyžaduje novú zostavu obrazu.
+This project is licensed under the MIT License.
+See the [LICENSE](LICENSE) file for more details.
 
-### Ukážkové mapy
+## Troubleshooting
 
-V `examples/maps/` sú uložené výsledky celého letu v lese a v scéne so stenami. Rozbaľ vybranú mapu a otvor ju bez spustenia simulácie:
+If you encounter any issues while installing, configuring, or running the project, please report them by creating a [GitHub Issue](https://github.com/dmytro-varich/nmvr-lidar-mapping/issues).
 
-```bash
-gzip -dc examples/maps/forest_footprint_01.ot.gz > maps/forest_example.ot
-./scripts/scan.sh view forest_example
-
-gzip -dc examples/maps/walls_demo_01.ot.gz > maps/walls_example.ot
-./scripts/scan.sh view walls_example
-```
+Include a description of the problem, steps to reproduce it, and relevant error messages or logs.

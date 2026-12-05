@@ -105,7 +105,7 @@ save_map() (
     check_output "$name"
     saver=$(octomap_executable octomap_saver_node)
     mkdir -p maps
-    # Hotovú mapu ulož bez prepísania pôvodnej.
+    # Save the completed map without overwriting an existing one.
     temp_dir=$(mktemp -d "$PWD/maps/.save-XXXXXX")
     trap 'rm -f -- "$temp_dir/map.ot"; rmdir -- "$temp_dir"' EXIT
     trap 'exit 130' INT
@@ -122,7 +122,7 @@ view_map() (
     local name=$1 server
     [[ -s maps/$name.ot ]] || fail "Map not found: maps/$name.ot"
     [[ -n ${DISPLAY:-} ]] || fail 'RViz needs a WSLg display. Reopen the map later with scan.sh view.'
-    # Priame spustenie uzla umožní ukončiť ho spolu s RViz.
+    # Starting the node directly lets us stop it together with RViz.
     server=$(octomap_executable octomap_server_node)
     "$server" --ros-args -r __ns:=/saved_map -p "octomap_path:=$PWD/maps/$name.ot" -p frame_id:=world &
     local server_pid=$!
@@ -140,7 +140,7 @@ connect_qgc() {
         return 1
     fi
 
-    # Presmeruj telemetriu z kontajnera do QGroundControl vo Windows.
+    # Forward telemetry from the container to QGroundControl on Windows.
     for attempt in {1..20}; do
         if timeout --foreground 2s "$px4_mavlink" stop -u 18570; then
             if timeout --foreground 4s "$px4_mavlink" start -x -u 18570 -o 14550 -t "$host" -r 4000000 -f; then
@@ -173,7 +173,7 @@ watch_flight() {
                 touch "$flag"
                 if [[ $world == Silverton ]]; then
                     status=$(timeout --foreground 1s "$px4_listener" vehicle_status -n 1 </dev/null 2>/dev/null) || status=
-                    # Ručný režim Land má v PX4 hodnotu 18. Misiu a failsafe preskoč.
+                    # The PX4 Land mode has value 18. Skip missions and failsafes.
                     landing_id=$(awk '
                         $1 == "nav_state_timestamp:" { id = $2 }
                         $1 == "nav_state:" && $2 == 18 { land = 1 }
@@ -191,7 +191,7 @@ watch_flight() {
             flying:true|flying:1)
                 rm -f -- "$flag"
                 printf 'Landing detected. Saving maps/%s.ot ...\n' "$name"
-                sleep 1  # OctoMap ešte spracúva posledné skeny.
+                sleep 1  # OctoMap is still processing the final scans.
                 save_map "$name"
                 view_map "$name"
                 return
@@ -204,12 +204,12 @@ watch_flight() {
 
 start_world() (
     local launch_scene=$scene
-    # Pri lokálnom svete hľadaj zdroje aj vedľa jeho SDF súboru.
+    # For a local world, also look for resources next to its SDF file.
     export GZ_SIM_RESOURCE_PATH="${scene%/*}:$PWD/models:$px4_worlds:$px4_sim/models${GZ_SIM_RESOURCE_PATH:+:$GZ_SIM_RESOURCE_PATH}"
     if [[ -f $px4_build/gz_env.sh ]]; then source "$px4_build/gz_env.sh"; fi
     cd -- "${scene%/*}"
     if [[ $world == Silverton ]]; then
-        # Doplní systémy snímačov a rovnú štartovaciu plochu nad svahom.
+        # Add sensor systems and a flat launch pad above the slope.
         launch_scene="$flight_dir/Silverton.world"
         local sensors=()
         grep -q 'gz-sim-air-pressure-system' "$scene" || sensors+=('<plugin filename="gz-sim-air-pressure-system" name="gz::sim::systems::AirPressure"/>')
@@ -222,7 +222,7 @@ start_world() (
 
 start_px4() (
     local bridge_prefix bridge_pid
-    # -T nahradí odkaz bez vytvárania ďalšieho odkazu v modeli.
+    # -T replaces the symlink without creating another link inside the model.
     ln -sfnT -- "$PWD/models/x500_custom" "$px4_sim/models/x500_custom"
     bridge_prefix=$(ros2 pkg prefix ros_gz_bridge)
     "$bridge_prefix/lib/ros_gz_bridge/parameter_bridge" '/lidar/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked' &
@@ -230,7 +230,7 @@ start_px4() (
     trap 'kill "$bridge_pid" 2>/dev/null || true; wait "$bridge_pid" 2>/dev/null || true' EXIT
 
     cd -- "$px4_dir"
-    # Menší polomer dosiahnutia bodu obmedzí skracovanie zákrut v SITL.
+    # A smaller waypoint acceptance radius limits corner cutting in SITL.
     PX4_GZ_WORLD="$world" PX4_SYS_AUTOSTART=4001 PX4_SIM_MODEL=gz_x500_custom PX4_PARAM_NAV_ACC_RAD=2 \
         PX4_GZ_MODEL_POSE="${pose:-0,0,0,0,0,0}" "$px4_build/bin/px4"
 )
@@ -262,9 +262,9 @@ case $1 in
         flight_dir=$(mktemp -d)
         flag="$flight_dir/record"
         export GZ_PARTITION="nmvr-${flight_dir##*/}"
-        # PX4 počká na Gazebo, aj keď ROS most už zverejnil tému hodín.
+        # PX4 waits for Gazebo even if the ROS bridge has already published the clock topic.
         export PX4_GZ_STANDALONE=1
-        # PX4 ostáva v popredí; pri ukončení zastav aj ostatné procesy.
+        # PX4 stays in the foreground; stop the other processes when it exits.
         set -m
         start_world &
         world_pid=$!

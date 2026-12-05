@@ -66,6 +66,7 @@ nmvr-lidar-mapping/
 ├── assets/                              # Images used in the project documentation
 │   ├── custom_drone.png
 │   └── project_intro.png
+├── docs/                                # Documentations, presentations, etc
 ├── missions/                            # QGroundControl flight plans
 │   ├── default_mission.plan
 │   ├── forest_footprint.plan

@@ -37,5 +37,9 @@ COPY src/nmvr_lidar_mapping /tmp/nmvr/src/nmvr_lidar_mapping
 WORKDIR /tmp/nmvr
 RUN source /opt/ros/jazzy/setup.bash && colcon build --merge-install --install-base /opt/nmvr/install
 
+# Výškovú mapu pred vytvorením pristávacej plošiny číta Pillow.
+RUN apt-get update && apt-get install -y --no-install-recommends python3-pil && \
+    rm -rf /var/lib/apt/lists/*
+
 WORKDIR /workspace
 CMD ["sleep", "infinity"]

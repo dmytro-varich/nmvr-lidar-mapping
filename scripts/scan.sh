@@ -156,7 +156,7 @@ connect_qgc() {
 }
 
 watch_flight() {
-    local flag=$1 name=$2 state=waiting status landed
+    local flag=$1 name=$2 state=waiting status landed landing_id handled_landing= result
     set +m
     while true; do
         status=$(timeout --foreground 1s "$px4_listener" vehicle_land_detected -n 1 </dev/null 2>/dev/null) || status=
@@ -171,6 +171,22 @@ watch_flight() {
                 if [[ $state == ready ]]; then printf 'Takeoff detected. Recording LiDAR.\n'; fi
                 state=flying
                 touch "$flag"
+                if [[ $world == Silverton ]]; then
+                    status=$(timeout --foreground 1s "$px4_listener" vehicle_status -n 1 </dev/null 2>/dev/null) || status=
+                    # Ručný režim Land má v PX4 hodnotu 18. Misiu a failsafe preskoč.
+                    landing_id=$(awk '
+                        $1 == "nav_state_timestamp:" { id = $2 }
+                        $1 == "nav_state:" && $2 == 18 { land = 1 }
+                        $1 == "nav_state_user_intention:" && $2 == 18 { requested = 1 }
+                        $1 == "failsafe:" && (tolower($2) == "false" || $2 == "0") { normal = 1 }
+                        END { if (land && requested && normal) print id }
+                    ' <<< "$status")
+                    if [[ -n $landing_id && $landing_id != "$handled_landing" ]]; then
+                        result=0
+                        python3 scripts/silverton_landing_pad.py "$px4_listener" "$scene" "$landing_id" || result=$?
+                        if [[ $result != 2 ]]; then handled_landing=$landing_id; fi
+                    fi
+                fi
                 ;;
             flying:true|flying:1)
                 rm -f -- "$flag"
@@ -187,11 +203,21 @@ watch_flight() {
 }
 
 start_world() (
+    local launch_scene=$scene
     # Pri lokálnom svete hľadaj zdroje aj vedľa jeho SDF súboru.
     export GZ_SIM_RESOURCE_PATH="${scene%/*}:$PWD/models:$px4_worlds:$px4_sim/models${GZ_SIM_RESOURCE_PATH:+:$GZ_SIM_RESOURCE_PATH}"
     if [[ -f $px4_build/gz_env.sh ]]; then source "$px4_build/gz_env.sh"; fi
     cd -- "${scene%/*}"
-    exec gz sim -r "$scene"
+    if [[ $world == Silverton ]]; then
+        # Doplní systémy snímačov a rovnú štartovaciu plochu nad svahom.
+        launch_scene="$flight_dir/Silverton.world"
+        local sensors=()
+        grep -q 'gz-sim-air-pressure-system' "$scene" || sensors+=('<plugin filename="gz-sim-air-pressure-system" name="gz::sim::systems::AirPressure"/>')
+        grep -q 'gz-sim-magnetometer-system' "$scene" || sensors+=('<plugin filename="gz-sim-magnetometer-system" name="gz::sim::systems::Magnetometer"/>')
+        local pad='<model name="survey_launch_pad"><static>true</static><pose>0 0 1.5 0 0 0</pose><link name="pad"><collision name="surface"><geometry><box><size>4 4 0.2</size></box></geometry></collision><visual name="surface"><geometry><box><size>4 4 0.2</size></box></geometry></visual></link></model>'
+        sed "/<world name=\"Silverton\">/a\        ${sensors[*]} $pad" "$scene" > "$launch_scene"
+    fi
+    exec gz sim -r "$launch_scene"
 )
 
 start_px4() (
@@ -204,7 +230,8 @@ start_px4() (
     trap 'kill "$bridge_pid" 2>/dev/null || true; wait "$bridge_pid" 2>/dev/null || true' EXIT
 
     cd -- "$px4_dir"
-    PX4_GZ_WORLD="$world" PX4_SYS_AUTOSTART=4001 PX4_SIM_MODEL=gz_x500_custom \
+    # Menší polomer dosiahnutia bodu obmedzí skracovanie zákrut v SITL.
+    PX4_GZ_WORLD="$world" PX4_SYS_AUTOSTART=4001 PX4_SIM_MODEL=gz_x500_custom PX4_PARAM_NAV_ACC_RAD=2 \
         PX4_GZ_MODEL_POSE="${pose:-0,0,0,0,0,0}" "$px4_build/bin/px4"
 )
 
@@ -227,6 +254,7 @@ case $1 in
             [[ ! -f $scene ]] || break
         done
         [[ -f $scene ]] || fail "Gazebo world not found: $world"
+        if [[ $world == Silverton ]]; then pose=${pose:-0,0,2,0,0,0}; fi
         if [[ -z $plan ]]; then
             printf 'QGroundControl: open an existing plan or create one using inspect_world.py.\n'
         fi
@@ -248,7 +276,7 @@ case $1 in
               kill -TERM -- "-$world_pid" 2>/dev/null || true
               kill -INT -- "-$mapping_pid" 2>/dev/null || true
               wait "$monitor_pid" "$mapping_pid" "$world_pid" 2>/dev/null || true
-              rm -f -- "$flag"; rmdir -- "$flight_dir"' EXIT
+              rm -f -- "$flag" "$flight_dir/Silverton.world"; rmdir -- "$flight_dir"' EXIT
         start_px4
         ;;
     save) save_map "$name" ;;

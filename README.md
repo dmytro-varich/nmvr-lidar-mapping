@@ -1,35 +1,52 @@
 # Letecké mapovanie pomocou LiDAR-u
 
-PX4 SITL a Gazebo simulujú dron. ROS 2 filtruje body a OctoMap z nich vytvára 3D mapu. Poloha dronu pochádza zo simulátora, preto nejde o SLAM.
+PX4 SITL a Gazebo simulujú dron. ROS 2 filtruje body z LiDAR-u a OctoMap z nich vytvára 3D mapu. Poloha dronu pochádza zo simulátora.
 
 ## Spustenie na Windows
 
-Potrebuješ **WSL 2 s Ubuntu a WSLg**, Docker Desktop s integráciou WSL a QGroundControl vo Windows s automatickým pripojením cez UDP 14550. ROS 2 Jazzy, Gazebo, PX4 SITL a RViz sú v obraze. Lokálna inštalácia ROS nie je potrebná.
+Potrebuješ **WSL 2 s Ubuntu a WSLg**, **Docker Desktop 4.34 alebo novší** a **QGroundControl** vo Windows. V Docker Desktop zapni integráciu WSL pre Ubuntu a **Settings → Resources → Network → Enable host networking**. V QGroundControl nechaj zapnuté automatické pripojenie cez UDP (port 14550).
 
-V koreňovom priečinku projektu vo WSL spusti:
+Klonuj repozitár do domovského priečinka Ubuntu vo WSL, aby mal projekt prístup ku grafike cez WSLg a k súborom kontajnera:
 
 ```bash
+cd ~
+git clone https://github.com/dmytro-varich/nmvr-lidar-mapping.git
+cd nmvr-lidar-mapping
 docker compose -f compose.wsl.yaml up -d --build
-./scripts/scan.sh start forest --plan forest_survey --output forest_01
 ```
 
-Prvá zostava sťahuje závislosti a kompiluje PX4. Gazebo môže pri prvom otvorení lesa stiahnuť jeho modely. Pri ďalšom lete stačí príkaz `scan.sh start` s novým názvom mapy.
+Prvá zostava stiahne ROS 2 Jazzy s Gazebo a RViz a skompiluje PX4 SITL. Lokálna inštalácia ROS nie je potrebná. Pri prvom otvorení lesa môže Gazebo stiahnuť jeho modely.
 
-1. Počkaj na `Ready. Waiting for PX4 takeoff.` a pripojenie QGroundControl.
-2. V **Plan View → Open** otvor plán z cesty v termináli. Cez **Upload** ho nahraj do SITL a vo **Fly View → Start Mission** spusti let.
-3. Záznam začne pri vzlete. Po pristátí počkaj na `Saved: maps/forest_01.ot` a otvorenie RViz. Po prehliadke ukonči simuláciu cez **Ctrl+C**.
+## Let a uloženie mapy
 
-## Výber trasy a otvorenie mapy
+Spusti jeden z príkazov z koreňového priečinka projektu vo WSL:
 
-- Hotové plány: `forest_survey` a `forest_grid` pre `forest`, `walls_survey` pre `walls`, `default_mission` pre `default`. Použi `--plan názov`.
-- Vlastný plán: spusti bez `--plan`, vytvor trasu v QGroundControl a ulož ju do `missions/`. Pri ďalšom spustení ju môžeš vybrať podľa mena.
-- Už uloženú mapu otvoríš príkazom `./scripts/scan.sh view forest_01`. Snímku počas letu uložíš z druhého terminálu cez `./scripts/scan.sh save forest_partial`.
+```bash
+./scripts/scan.sh start default  --plan default_mission          --output default_01
+./scripts/scan.sh start forest   --plan forest_footprint         --output forest_01
+./scripts/scan.sh start walls    --plan walls_footprint          --output walls_01
+./scripts/scan.sh start Silverton --plan silverton_terrain_survey --output silverton_01
+```
 
-Pri vlastnej trase pomôže prehľad scény a odporúčania pre QGroundControl:
+1. Počkaj na pripojenie QGroundControl. V **Plan Flight → File → Open** otvor súbor `.plan` podľa cesty v termináli a stlač **Upload**.
+2. Keď QGroundControl zobrazí **Ready To Fly**, stlač **Exit Plan → Start Mission**. Zber bodov sa spustí pri vzlete.
+3. Po pristátí počkaj na `Saved: maps/<názov>.ot` a otvorenie RViz. Pred ďalším letom ukonči simuláciu cez **Ctrl+C**. Pre ďalšiu mapu použi nový názov v `--output`.
+
+`default_mission` je pôvodná misia. `forest_footprint` sleduje tvar lesnej scény po ôsmich pásoch. `walls_footprint` prechádza plochou 100 × 100 m po jedenástich pásoch. `silverton_terrain_survey` prechádza približne 192 × 84 m veľkou časťou terénu po siedmich pásoch s výškou bodov podľa reliéfu. V Silverton môžeš použiť ručné **Land**. Ak je cieľ na teréne a dron je ešte nad ním, simulátor pri cieli vytvorí rovnú pristávaciu plošinu.
+
+Vlastnú trasu môžeš vytvoriť v QGroundControl po spustení bez `--plan`, uložiť do `missions/` a vybrať pri ďalšom lete. Pri prehliadke scény pomôže:
 
 ```bash
 docker exec nmvr_mapping python3 /workspace/scripts/inspect_world.py \
   /PX4-Autopilot/Tools/simulation/gz/worlds/forest.sdf --summary
 ```
 
-Analyzátor pri externých modeloch nepočíta výšku korún ani bezpečnú výšku letu. Over ju v Gazebe. Po zmene ROS kódu zopakuj `docker compose -f compose.wsl.yaml up -d --build`.
+## Zobrazenie hotovej mapy
+
+```bash
+./scripts/scan.sh view forest_01
+```
+
+V RViz vyber jeden režim zobrazenia. **OctoMap** ukazuje stredy buniek a **Voxel Boxes (0.20 m)** zobrazuje kocky s pevnou hranou 0,20 m a farbou podľa výšky. **Occupied Voxels** používa skutočné rozmery obsadených buniek. Všetky režimy čítajú rovnaký súbor `.ot`.
+
+Mapy sa ukladajú do miestneho priečinka `maps/`. Plány, skripty a scény sú v kontajneri dostupné cez `/workspace`. Aktualizácia týchto súborov nevyžaduje novú zostavu obrazu.

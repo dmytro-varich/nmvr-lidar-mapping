@@ -62,28 +62,48 @@ The project uses the following technologies and tools:
 ## Project Structure
 
 ```yaml
-BP-Varich/
-├── bp_varich_benchmark_experiments/       # Main ROS2 package with source code, configs, and scripts
-│   ├── assets/                            # Assets for documentation and presentations
-│   ├── benchmarks/                        # Benchmarking scripts
-│   ├── bp_varich_benchmark_experiments/   # Core package modules (adapters, nodes, metrics, etc.)
-│   ├── launch/                            # ROS2 launch scripts
-│   ├── resource/                          # Package resources
-│   ├── templates/                         # Configuration templates
-│   └── test/                              # Unit and style tests
-├── docs/                                  # Project documentation (markdown files, media)
-│   ├── media/                             # Images and diagrams for documentation
-│   └── *.md                               # Markdown documentation files
-├── experiments/                           # Experiment configurations, assets, tools and results
-│   ├── apriltag/                          # Apriltag detection experiment
-│   ├── dnn_inference/                     # DNN Inference experiment
-│   └── visual_slam/                       # Visual SLAM experiment
-├── presentations/                         # Slides and presentation materials
-├── thesis/                                # Bachelor's thesis and related materials
-├── tools/                                 # Utility scripts (bash, python)
-├── LICENSE                                # License file
-├── README.md                              # Project readme
-└── pyproject.toml                         # Project configuration
+nmvr-lidar-mapping/
+├── assets/                              # Images used in the project documentation
+│   ├── custom_drone.png
+│   └── project_intro.png
+├── missions/                            # QGroundControl flight plans
+│   ├── default_mission.plan
+│   ├── forest_footprint.plan
+│   ├── silverton_terrain_survey.plan
+│   └── walls_footprint.plan
+├── models/                              # Gazebo models
+│   ├── forest_grasspatch/
+│   ├── forest_oak_tree/
+│   ├── forest_pine_tree/
+│   └── x500_custom/
+├── results/                             # Example OctoMap results
+├── rviz/                                # RViz configurations
+│   ├── lidar_world.rviz
+│   └── saved_map.rviz
+├── scripts/                             # Setup, simulation, and inspection tools
+│   ├── inspect_world.py
+│   ├── run_drone.sh
+│   ├── scan.sh
+│   ├── setup_worlds.sh
+│   └── silverton_landing_pad.py
+├── src/                                 # ROS 2 packages
+│   ├── coverage_planner/
+│   └── nmvr_lidar_mapping/
+├── worlds/                              # Gazebo worlds and third-party notices
+│   ├── Silverton/
+│   │   ├── mesh/
+│   │   ├── model.config
+│   │   └── Silverton.world
+│   ├── default.sdf
+│   ├── forest.sdf
+│   ├── walls.sdf
+│   ├── LICENSE-PX4-GAZEBO-MODELS
+│   └── THIRD_PARTY.md
+├── .gitignore                           # Git ignore rules
+├── compose.yaml                         # Docker Compose configuration
+├── Dockerfile                           # Container image definition
+├── Dockerfile.dockerignore              # Files excluded from the Docker build context
+└── README.md                            # Project overview and usage instructions
 ```
 
 ## Architecture

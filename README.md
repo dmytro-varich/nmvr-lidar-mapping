@@ -15,7 +15,9 @@ cd nmvr-lidar-mapping
 docker compose -f compose.wsl.yaml up -d --build
 ```
 
-Prvá zostava stiahne ROS 2 Jazzy s Gazebo a RViz a skompiluje PX4 SITL. Lokálna inštalácia ROS nie je potrebná. Pri prvom otvorení lesa môže Gazebo stiahnuť jeho modely.
+Prvá zostava stiahne ROS 2 Jazzy s Gazebo a RViz a skompiluje PX4 SITL. Lokálna inštalácia ROS nie je potrebná.
+
+Gazebo načíta svety z priečinka `worlds/`. Tráva a stromy pre les sú súčasťou `models/`, takže hotový kontajner pri otvorení scény nepotrebuje sťahovať modely z Fuel. Zdroje a licencie sú uvedené v [prehľade prevzatých zdrojov](worlds/THIRD_PARTY.md).
 
 ## Let a uloženie mapy
 
@@ -38,7 +40,7 @@ Vlastnú trasu môžeš vytvoriť v QGroundControl po spustení bez `--plan`, ul
 
 ```bash
 docker exec nmvr_mapping python3 /workspace/scripts/inspect_world.py \
-  /PX4-Autopilot/Tools/simulation/gz/worlds/forest.sdf --summary
+  /workspace/worlds/forest.sdf --summary
 ```
 
 ## Zobrazenie hotovej mapy
@@ -50,3 +52,15 @@ docker exec nmvr_mapping python3 /workspace/scripts/inspect_world.py \
 V RViz vyber jeden režim zobrazenia. **OctoMap** ukazuje stredy buniek a **Voxel Boxes (0.20 m)** zobrazuje kocky s pevnou hranou 0,20 m a farbou podľa výšky. **Occupied Voxels** používa skutočné rozmery obsadených buniek. Všetky režimy čítajú rovnaký súbor `.ot`.
 
 Mapy sa ukladajú do miestneho priečinka `maps/`. Plány, skripty a scény sú v kontajneri dostupné cez `/workspace`. Aktualizácia týchto súborov nevyžaduje novú zostavu obrazu.
+
+### Ukážkové mapy
+
+V `examples/maps/` sú uložené výsledky celého letu v lese a v scéne so stenami. Rozbaľ vybranú mapu a otvor ju bez spustenia simulácie:
+
+```bash
+gzip -dc examples/maps/forest_footprint_01.ot.gz > maps/forest_example.ot
+./scripts/scan.sh view forest_example
+
+gzip -dc examples/maps/walls_demo_01.ot.gz > maps/walls_example.ot
+./scripts/scan.sh view walls_example
+```

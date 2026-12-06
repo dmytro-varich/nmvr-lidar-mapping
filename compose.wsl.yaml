@@ -1,0 +1,7 @@
+services:
+  ros2_jazzy:
+    environment:
+      NMVR_HOST_PLATFORM: wsl
+    volumes:
+      - /mnt/wslg/.X11-unix:/tmp/.X11-unix:ro
+      - /usr/lib/wsl:/usr/lib/wsl:ro

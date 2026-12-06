@@ -65,7 +65,6 @@ The following table presents the technologies and tools used in the project, alo
 ```yaml
 nmvr-lidar-mapping/
 ├── assets/                                # Images used in the project documentation
-├── docs/                                  # Documentations, presentations, etc
 ├── missions/                              # Mission plans for import into QGroundControl
 │   ├── default_mission.plan               # Original long mission plan for the default world
 │   ├── forest_footprint.plan              # Route following the forest perimeter
@@ -123,8 +122,8 @@ nmvr-lidar-mapping/
 │   └── saved_map.rviz                     # RViz configuration for saved maps
 │
 ├── scripts/                               # Utility and execution scripts
+│   ├── container.sh                       # Select and start the host configuration
 │   ├── inspect_world.py                   # SDF geometry analysis and mission planning hints
-│   ├── saved_map.rviz                     # RViz configuration for saved maps
 │   ├── scan.sh                            # Start, save and view commands for demonstrations
 │   └── silverton_landing_pad.py           # Creates a landing pad for early landing in Silverton
 │
@@ -182,7 +181,9 @@ nmvr-lidar-mapping/
 │       └── model.config                   # Silverton resource metadata
 │
 ├── .gitignore                             # Git ignore rules
-├── compose.yaml                           # Docker Compose configuration
+├── compose.yaml                           # Shared Compose configuration
+├── compose.linux.yaml                     # X11 and XWayland settings
+├── compose.wsl.yaml                       # WSLg settings
 ├── Dockerfile                             # Container image definition
 ├── Dockerfile.dockerignore                # Files excluded from the Docker build context
 ├── LICENSE                                # License file
@@ -266,70 +267,74 @@ The project uses Docker and includes **ROS 2 Jazzy**, **PX4 SITL**, **Gazebo**, 
 
 | Platform | Requirements |
 |---|---|
-| **Linux** | Ubuntu 22.04 / 24.04 or Linux Mint 21 / 22 (X11 recommended) |
+| **Linux** | Linux desktop with X11 or XWayland (e.g. Ubuntu 24.04) |
 | **Windows** | Windows 11 with WSL2 and WSLg enabled |
 
 ### Required Software
 
 | Software | Requirements / Purpose |
 |---|---|
-| **Docker Engine** | v24.0 or later |
-| **Docker Compose** | v2 |
+| **Docker** | Docker Engine with Compose v2 on Linux or Docker Desktop 4.34+ on Windows |
 | **Git** | Required to clone the repository |
-| **x11-xserver-utils** | Required on Linux for GUI forwarding (`xhost`) |
+| **QGroundControl** | Host desktop app with UDP auto-connect enabled on port 14550 |
 
-<details><summary><strong>Linux-specific configuration</strong></summary>
+- **Windows:** Enable the Ubuntu distribution under **Docker Desktop → Settings → Resources → WSL Integration**. Enable **Host networking** under **Settings → Resources → Network**. Run the commands in Ubuntu WSL with WSLg active.
+- **Linux:** Run the commands as your desktop user. The Docker Engine must be accessible to that user, and the desktop session must provide `DISPLAY` and a readable X11 authorization file (`XAUTHORITY` or `~/.Xauthority`). A Wayland desktop needs XWayland for Gazebo and RViz.
 
-To run Docker without `sudo`, add your user to the `docker` group:
-
-```bash
-sudo usermod -aG docker $USER
-```
-
-Log out and back in to apply the changes.
-
-</details>
-  
 ### Hardware and Graphics
 
 | Component | Requirements |
 |---|---|
 | **RAM** | 8 GB minimum; 16 GB recommended |
 | **Disk Space** | 15–20 GB of free space |
-| **Intel / AMD GPU (Linux)** | Mesa drivers with `/dev/dri` access |
-| **NVIDIA GPU (Linux)** | Proprietary drivers and NVIDIA Container Toolkit |
-| **WSL2 GPU (Windows)** | Updated Windows GPU drivers with WSLg support (`/dev/dxg`) |
+| **Linux graphics** | Mesa hardware rendering via `/dev/dri` when available. |
+| **WSL2 GPU (Windows)** | Updated Windows graphics drivers for WSLg hardware rendering via `/dev/dxg`. |
+
+The launcher uses software rendering when the graphics device is unavailable. Use `NMVR_SOFTWARE_RENDERING=1 ./scripts/container.sh up` to force software rendering if hardware rendering fails.
 
 ## Install
 
+Open an Ubuntu WSL terminal on Windows or a desktop terminal on Linux.
+
 ```bash
-# Clone the repository
 git clone https://github.com/dmytro-varich/nmvr-lidar-mapping.git
 cd nmvr-lidar-mapping
-
-# Build the Docker image and start the container
-docker compose up -d --build
-
-# Enter the ROS 2 container
-docker compose exec ros2_jazzy bash
-
-# Source the ROS 2 environment
-source /opt/ros/jazzy/setup.bash
-
-# Build the ROS 2 workspace
-colcon build --symlink-install
-
-# Source the workspace
-source install/setup.bash
+./scripts/container.sh up
 ```
+
+The launcher selects the graphics configuration for the current host. Both configurations use the same Dockerfile and mount the project at `/workspace`. The image builds PX4 and the mapping package. The first build needs internet access.
 
 ## Usage
 
-...
+Start QGroundControl on the host. Run one of these commands from the project directory on WSL or Linux.
+
+```bash
+./scripts/scan.sh start forest   --plan forest_footprint         --output forest_01
+./scripts/scan.sh start walls    --plan walls_footprint          --output walls_01
+./scripts/scan.sh start Silverton --plan silverton_terrain_survey --output silverton_01
+./scripts/scan.sh start default  --plan default_mission          --output default_01
+```
+
+1. When QGroundControl connects, open the plan printed in the terminal using **Plan Flight → File → Open**, then select **Upload**.
+2. Wait for **Ready To Fly** and select **Exit Plan → Start Mission**. Mapping starts at takeoff.
+3. After landing, wait for `Saved: maps/<name>.ot` and RViz. Stop the simulation with **Ctrl+C** before starting another flight. Use a fresh `--output` name for each run.
+
+To create your own mission, start the world without `--plan` and save the new QGroundControl plan in `missions/`. Use `./scripts/container.sh down` when you finish.
 
 ## Results
 
-...I think it will be screenshots of scanned 3d map results 
+The repository includes OctoMaps from the forest and walls flights. Extract one into `maps/` and open it directly in RViz.
+
+```bash
+mkdir -p maps
+gzip -dc results/forest_footprint_01.ot.gz > maps/forest_example.ot
+./scripts/scan.sh view forest_example
+
+gzip -dc results/walls_demo_01.ot.gz > maps/walls_example.ot
+./scripts/scan.sh view walls_example
+```
+
+In RViz, **OctoMap** shows occupied voxel centers and **Voxel Boxes (0.20 m)** shows cubes colored by height. The **Occupied Voxels** display uses the stored voxel sizes.
 
 ## Demo
 

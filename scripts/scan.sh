@@ -7,7 +7,7 @@ Usage: scripts/scan.sh start [world [pose]] [--plan name] [--output name]
        scripts/scan.sh save <map-name>
        scripts/scan.sh view <map-name>
 
-Run from WSL. World defaults to "default"; pose is x,y,z,roll,pitch,yaw.
+Run from WSL or Linux. World defaults to "default"; pose is x,y,z,roll,pitch,yaw.
 Choose a plan from missions/ or create one in QGroundControl.
 After landing, save to maps/<name>.ot and open it in RViz.
 EOF
@@ -65,7 +65,7 @@ esac
 
 if ! $inside; then
     container=${NMVR_CONTAINER:-nmvr_mapping}
-    docker container inspect "$container" >/dev/null 2>&1 || fail 'Create the container first: docker compose -f compose.wsl.yaml up -d --build'
+    docker container inspect "$container" >/dev/null 2>&1 || fail 'Create the container first: ./scripts/container.sh up'
     tty=()
     if [[ $1 == start || $1 == view ]]; then
         docker start "$container" >/dev/null
@@ -121,7 +121,7 @@ save_map() (
 view_map() (
     local name=$1 server
     [[ -s maps/$name.ot ]] || fail "Map not found: maps/$name.ot"
-    [[ -n ${DISPLAY:-} ]] || fail 'RViz needs a WSLg display. Reopen the map later with scan.sh view.'
+    [[ -n ${DISPLAY:-} ]] || fail 'RViz needs a graphical desktop with DISPLAY set.'
     # Starting the node directly lets us stop it together with RViz.
     server=$(octomap_executable octomap_server_node)
     "$server" --ros-args -r __ns:=/saved_map -p "octomap_path:=$PWD/maps/$name.ot" -p frame_id:=world &
@@ -129,7 +129,10 @@ view_map() (
     trap 'kill -TERM "$server_pid" 2>/dev/null || true; wait "$server_pid" || true' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    LD_LIBRARY_PATH="/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}" rviz2 -d "$PWD/scripts/saved_map.rviz"
+    if [[ -d /usr/lib/wsl/lib ]]; then
+        export LD_LIBRARY_PATH="/usr/lib/wsl/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    fi
+    rviz2 -d "$PWD/rviz/saved_map.rviz"
 )
 
 connect_qgc() {
@@ -163,7 +166,9 @@ watch_flight() {
         landed=$(awk '$1 == "landed:" {print tolower($2); exit}' <<< "$status")
         case "$state:$landed" in
             waiting:true|waiting:1)
-                connect_qgc || printf 'Could not redirect the PX4 GCS link to Windows.\n' >&2
+                if [[ ${NMVR_HOST_PLATFORM:-wsl} == wsl ]]; then
+                    connect_qgc || printf 'Could not redirect the PX4 GCS link to Windows.\n' >&2
+                fi
                 state=ready
                 printf 'Ready. Waiting for PX4 takeoff.\n'
                 ;;
@@ -241,7 +246,7 @@ case $1 in
         check_output "$name"
         overlay=/opt/nmvr/install/setup.bash
         [[ -f $overlay ]] || overlay=install/container/setup.bash
-        [[ -f $overlay ]] || fail 'Mapping build is missing. Build the image with compose.wsl.yaml.'
+        [[ -f $overlay ]] || fail 'Mapping build is missing. Run ./scripts/container.sh up to build the image.'
         [[ -x $px4_listener && -x $px4_mavlink ]] || fail "PX4 SITL is not built: $px4_build"
         source "$overlay"
         vendor=/opt/ros/jazzy/opt

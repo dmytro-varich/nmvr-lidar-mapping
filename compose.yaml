@@ -4,20 +4,14 @@ services:
   ros2_jazzy:
     build:
       context: .
-      dockerfile: Dockerfile.wsl
-    image: nmvr-mapping:local
-    container_name: nmvr_mapping
+      dockerfile: Dockerfile
+    image: ${NMVR_IMAGE:-nmvr-mapping:local}
+    container_name: ${NMVR_CONTAINER:-nmvr_mapping}
     network_mode: host
     environment:
       DISPLAY: "${DISPLAY:-:0}"
       QT_X11_NO_MITSHM: "1"
       QT_QPA_PLATFORM: xcb
     volumes:
-      # Výsledné mapy zostávajú v priečinku projektu.
       - ./:/workspace
-      # Gazebo a RViz používajú X11 server WSLg.
-      - /mnt/wslg/.X11-unix:/tmp/.X11-unix:rw
-      - /usr/lib/wsl:/usr/lib/wsl:ro
-    devices:
-      - /dev/dxg:/dev/dxg
     working_dir: /workspace

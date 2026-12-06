@@ -11,7 +11,7 @@
 - [Architecture](#architecture)
 - [Custom Drone](#custom-drone)
 - [Used Maps](#used-maps)
-- [Mission Plans](#mission-plans)
+- [Missions](#missions)
 - [ROS2 Packages](#ros2-packages)
 - [Prerequisites](#prerequisites)
 - [Install](#install)
@@ -148,15 +148,38 @@ The custom drone is based on the [PX4 X500](https://px4.io/project/s500-v2-2/) q
 
 ## Used Maps
 
-...
+The project includes four Gazebo worlds for simulation:
 
-## Mission Plans
+| World | Description |
+|---|---|
+| `default` | Basic PX4 Gazebo environment for checking the drone and LiDAR setup. |
+| `forest` | Forest scene with locally included grass, oak tree, and pine tree models. |
+| `walls` | Test scene with four box obstacles for mapping and obstacle-clearance experiments. |
+| `Silverton` | Terrain world used for the Silverton survey mission. |
 
-...
+Example OctoMap files are provided in `results/`: `forest_footprint_01.ot.gz` and `walls_demo_01.ot.gz`.
 
-## ROS2 Packages
+## Missions
 
-...
+The `missions/` directory contains QGroundControl plan files for the default flight and survey patterns in the included worlds:
+
+| Plan | Purpose |
+|---|---|
+| `default_mission.plan` | Basic PX4 SITL mission. |
+| `forest_footprint.plan` | Coverage flight over the forest scene. |
+| `silverton_terrain_survey.plan` | Terrain survey in Silverton. |
+| `walls_footprint.plan` | Coverage flight through the walls test scene. |
+
+Open a plan in QGroundControl's Plan View and verify its location and altitude against the selected Gazebo world before starting a flight.
+
+## ROS 2 Packages
+
+The `src/` directory contains two ROS 2 Python packages:
+
+| Package | Purpose |
+|---|---|
+| `nmvr_lidar_mapping` | Bridges Gazebo simulation data into ROS 2, publishes drone transforms, filters LiDAR point clouds, and builds 3D occupancy maps with OctoMap. |
+| `coverage_planner` | Generates a grid-based coverage route around configured rectangular obstacles and publishes the path, planning grid, and visualization markers for RViz. |
 
 ## Prerequisites
 

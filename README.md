@@ -50,13 +50,13 @@ The project uses the following technologies and tools:
 | Technology | Purpose |
 |---|---|
 | **PX4-Autopilot** | Flight control and autonomous mission execution |
+| **MAVLink** | Telemetry link between PX4 SITL and QGroundControl |
 | **QGroundControl (QGC)** | Drone configuration and mission planning |
-| **ROS 2** | Communication between software components and sensor data processing |
-| **Gazebo** | Drone and environment simulation |
+| **ROS 2 Jazzy** | Communication between software components and sensor data processing |
+| **Gazebo Harmonic** | Drone and environment simulation |
 | **ros_gz_bridge** | Communication bridge between Gazebo Transport and ROS 2 |
 | **OctoMap** | 3D occupancy map generation using LiDAR data |
 | **RViz2** | Visualization of point clouds and 3D maps |
-| **PCL (Point Cloud Library)** | Point cloud processing and filtering |
 | **Python** | Development of ROS 2 packages and processing components |
 
 ## Project Structure
@@ -229,11 +229,11 @@ source install/setup.bash
 
 ## Results
 
-...
+...I think it will be screenshots of scanned 3d map results 
 
 ## Demo
 
-...
+...video here
 
 ## Conclusion
 

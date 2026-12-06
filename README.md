@@ -10,7 +10,7 @@
 - [Project Structure](#project-structure)
 - [Architecture](#architecture)
 - [Custom Drone](#custom-drone)
-- [Used Maps](#used-maps)
+- [Maps](#maps)
 - [Missions](#missions)
 - [ROS2 Packages](#ros2-packages)
 - [Prerequisites](#prerequisites)
@@ -146,7 +146,7 @@ The custom drone is based on the [PX4 X500](https://px4.io/project/s500-v2-2/) q
     </div>
 </div>
 
-## Used Maps
+## Maps
 
 The project includes four Gazebo worlds for simulation:
 
@@ -158,6 +158,8 @@ The project includes four Gazebo worlds for simulation:
 | `Silverton` | Terrain world used for the Silverton survey mission. |
 
 Example OctoMap files are provided in `results/`: `forest_footprint_01.ot.gz` and `walls_demo_01.ot.gz`.
+
++ добавить картинки
 
 ## Missions
 
@@ -171,6 +173,8 @@ The `missions/` directory contains QGroundControl plan files for the default fli
 | `walls_footprint.plan` | Coverage flight through the walls test scene. |
 
 Open a plan in QGroundControl's Plan View and verify its location and altitude against the selected Gazebo world before starting a flight.
+
+* добавить картинки
 
 ## ROS 2 Packages
 

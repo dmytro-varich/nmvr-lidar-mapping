@@ -45,92 +45,165 @@ The project combines mission planning with QGroundControl, autonomous flight con
 
 ## Technology Stack
 
-The project uses the following technologies and tools:
+The following table presents the technologies and tools used in the project, along with their respective roles in the system.
 
-| Technology | Purpose |
-|---|---|
-| **PX4-Autopilot** | Flight control and autonomous mission execution |
-| **MAVLink** | Telemetry link between PX4 SITL and QGroundControl |
-| **QGroundControl (QGC)** | Drone configuration and mission planning |
-| **ROS 2 Jazzy** | Communication between software components and sensor data processing |
-| **Gazebo Harmonic** | Drone and environment simulation |
-| **ros_gz_bridge** | Communication bridge between Gazebo Transport and ROS 2 |
-| **OctoMap** | 3D occupancy map generation using LiDAR data |
-| **RViz2** | Visualization of point clouds and 3D maps |
-| **Python** | Development of ROS 2 packages and processing components |
+| Technology | Role in this project |
+| :--- | :--- |
+| Docker and Docker Compose | Build the Linux development environment, start the ros2_jazzy service, and mount the project directory at /workspace. |
+| PX4 Autopilot (SITL) | Runs the software-in-the-loop flight controller and executes autonomous missions uploaded from QGroundControl. The PX4 source revision is pinned in the Dockerfile. |
+| Gazebo Harmonic | Simulates the drone, sensors, physics, and test environments. |
+| SDF (Simulation Description Format) | Defines simulation worlds, drone models, sensors, physical properties, and resource references. |
+| QGroundControl (QGC) | Used to create, configure, and upload .plan mission files to PX4, as well as monitor the simulated vehicle. |
+| MAVLink | Provides communication between QGroundControl and the PX4 flight controller, including mission transfer and vehicle telemetry. |
+| ROS 2 Jazzy, ros_gz_bridge, and TF2 | Connect simulation data to ROS 2, transfer LiDAR point clouds and simulation time, and manage coordinate transformations between the world, drone, and LiDAR frames. |
+| Python, NumPy, Pillow, and Bash | Implement ROS 2 nodes and utility scripts for point cloud filtering, pose handling, SDF inspection, Silverton terrain processing, and workflow automation. |
+| OctoMap and octomap_server | Generate a probabilistic 3D occupancy map from filtered LiDAR point clouds. The mapping configuration uses a resolution of 0.20 m, and maps can be saved in the .ot format. |
+| RViz2 | Visualizes LiDAR point clouds, coordinate frames, and OctoMap data using the project's RViz configurations. |
 
 ## Project Structure
 
 ```yaml
 nmvr-lidar-mapping/
-├── assets/                              # Images used in the project documentation
-│   ├── custom_drone.png
-│   └── project_intro.png
-├── docs/                                # Documentations, presentations, etc
-├── missions/                            # QGroundControl flight plans
-│   ├── default_mission.plan
-│   ├── forest_footprint.plan
-│   ├── silverton_terrain_survey.plan
-│   └── walls_footprint.plan
-├── models/                              # Gazebo models
-│   ├── forest_grasspatch/
-│   ├── forest_oak_tree/
-│   ├── forest_pine_tree/
-│   └── x500_custom/
-├── results/                             # Example OctoMap results
-├── rviz/                                # RViz configurations
-│   ├── lidar_world.rviz
-│   └── saved_map.rviz
-├── scripts/                             # Setup, simulation, and inspection tools
-│   ├── inspect_world.py
-│   ├── run_drone.sh
-│   ├── scan.sh
-│   ├── setup_worlds.sh
-│   └── silverton_landing_pad.py
-├── src/                                 # ROS 2 packages
-│   ├── coverage_planner/
-│   └── nmvr_lidar_mapping/
-├── worlds/                              # Gazebo worlds and third-party notices
-│   ├── Silverton/
-│   │   ├── mesh/
-│   │   ├── model.config
-│   │   └── Silverton.world
-│   ├── default.sdf
-│   ├── forest.sdf
-│   ├── walls.sdf
-│   ├── LICENSE-PX4-GAZEBO-MODELS
-│   └── THIRD_PARTY.md
-├── .gitignore                           # Git ignore rules
-├── compose.yaml                         # Docker Compose configuration
-├── Dockerfile                           # Container image definition
-├── Dockerfile.dockerignore              # Files excluded from the Docker build context
-└── README.md                            # Project overview and usage instructions
+├── assets/                                # Images used in the project documentation
+├── docs/                                  # Documentations, presentations, etc
+├── missions/                              # Mission plans for import into QGroundControl
+│   ├── default_mission.plan               # Original long mission plan for the default world
+│   ├── forest_footprint.plan              # Route following the forest perimeter
+│   ├── silverton_terrain_survey.plan      # Terrain survey with varying flight altitude
+│   └── walls_footprint.plan               # Lawn-mower route over the walled area
+│
+├── models/                                # Drone models and local forest assets
+│   ├── forest_grasspatch/                 # Textured grass patch model
+│   │   ├── materials/                     # Grass materials
+│   │   │   ├── scripts/                   # Material definitions
+│   │   │   │   └── grass.material         # Grass material parameters
+│   │   │   └── textures/                  # Material textures
+│   │   │       └── grass_dry.png          # Dry grass texture
+│   │   ├── model.config                   # Model metadata
+│   │   └── model.sdf                      # Patch geometry and collision
+│   │
+│   ├── forest_oak_tree/                   # Oak tree model
+│   │   ├── materials/                     # Oak tree materials
+│   │   │   ├── scripts/                   # Material scripts and shaders
+│   │   │   │   ├── caster_fp.glsl         # Fragment shader for shadow casting
+│   │   │   │   После посадки скрипт закрывает запись, сохраняет полное дерево .ot и открывает его в RViz. Для ручного Land в Silverton скрипт может добавить площадку в точке посадки PX4 по высотной карте сцены.├── caster_vp.glsl         # Vertex shader for shadow casting
+│   │   │   │   └── oak_tree.material      # Oak bark and canopy materials
+│   │   │   └── textures/                  # Oak tree textures
+│   │   │       ├── bark_diffuse.png       # Bark texture
+│   │   │       └── branch_diffuse.png     # Branch and foliage texture
+│   │   ├── meshes/                        # 3D geometry
+│   │   │   └── oak_tree.dae               # Oak tree mesh in COLLADA format
+│   │   ├── model.config                   # Model metadata
+│   │   └── model.sdf                      # Trunk, canopy, collision and materials
+│   │
+│   ├── forest_pine_tree/                  # Pine tree model
+│   │   ├── materials/                     # Pine tree materials
+│   │   │   ├── scripts/                   # Material scripts and shaders
+│   │   │   │   ├── caster_fp.glsl         # Fragment shader for shadow casting
+│   │   │   │   ├── caster_vp.glsl         # Vertex shader for shadow casting
+│   │   │   │   └── pine_tree.material     # Pine bark and canopy materials
+│   │   │   └── textures/                  # Pine tree textures
+│   │   │       ├── bark_diffuse.png       # Bark texture
+│   │   │       └── branch_2_diffuse.png   # Branch and needle texture
+│   │   ├── meshes/                        # 3D geometry
+│   │   │   └── pine_tree.dae              # Pine tree mesh in COLLADA format
+│   │   ├── model.config                   # Model metadata
+│   │   └── model.sdf                      # Trunk, canopy, collision and materials
+│   │
+│   └── x500_custom/                       # Custom quadcopter model for mapping
+│       ├── model.config                   # Drone model metadata
+│       └── model.sdf                      # X500 base, motors and GPU LiDAR sensor
+│
+├── results/                               # Ready-to-use OctoMap trees result examples
+│   ├── forest_footprint_01.ot.gz          # Result of the forest survey
+│   └── walls_demo_01.ot.gz                # Result of the walls survey
+│
+├── rviz/                                  # RViz configurations
+│   ├── lidar_world.rviz                   # RViz configuration for LiDAR and world visualization
+│   └── saved_map.rviz                     # RViz configuration for saved maps
+│
+├── scripts/                               # Utility and execution scripts
+│   ├── inspect_world.py                   # SDF geometry analysis and mission planning hints
+│   ├── saved_map.rviz                     # RViz configuration for saved maps
+│   ├── scan.sh                            # Start, save and view commands for demonstrations
+│   └── silverton_landing_pad.py           # Creates a landing pad for early landing in Silverton
+│
+├── src/                                   # ROS 2 packages
+│   ├── coverage_planner/                  # Coverage planning prototype
+│   │   ├── coverage_planner/              # Python planner modules
+│   │   │   ├── __init__.py                # Python package initialization
+│   │   │   ├── coverage.py                # Basic lawn-mower pattern and path length calculation
+│   │   │   ├── grid_coverage.py           # Traversal of free grid cells and path connection
+│   │   │   ├── grid_map.py                # Grid model, obstacles and coordinate conversion
+│   │   │   ├── grid_planner.py            # A* algorithm for connecting coverage passes
+│   │   │   └── planner_node.py            # ROS 2 node publishing paths, grids and markers
+│   │   ├── resource/                      # ament package registration
+│   │   │   └── coverage_planner           # Package marker in the ament index
+│   │   ├── rviz/                          # Planning visualization configurations
+│   │   │   └── coverage.rviz              # Grid, path and coverage markers
+│   │   ├── test/                          # Code quality tests
+│   │   │   ├── test_copyright.py          # Copyright header checks
+│   │   │   ├── test_flake8.py             # Python style checks
+│   │   │   └── test_pep257.py             # Docstring checks
+│   │   ├── package.xml                    # ROS 2 package metadata and dependencies
+│   │   ├── setup.cfg                      # Executable installation paths
+│   │   └── setup.py                       # Package build configuration and entry points
+│   │
+│   └── nmvr_lidar_mapping/                # Main mapping package
+│       ├── launch/                        # ROS 2 launch files
+│       │   └── mapping_frames.launch.py   # Clock bridge, TF, filtering and OctoMap setup
+│       ├── nmvr_lidar_mapping/            # Python mapping modules
+│       │   ├── __init__.py                # Python package initialization
+│       │   ├── cloud_filter.py            # XYZ validation, range filtering and recording mode
+│       │   └── gazebo_pose_tf.py          # Converts Gazebo pose data into dynamic TF
+│       ├── resource/                      # ament package registration
+│       │   └── nmvr_lidar_mapping         # Package marker in the ament index
+│       ├── test/                          # Code quality tests
+│       │   ├── test_copyright.py          # Copyright header checks
+│       │   ├── test_flake8.py             # Python style checks
+│       │   └── test_pep257.py             # Docstring checks
+│       ├── package.xml                    # ROS 2 package metadata and dependencies
+│       ├── setup.cfg                      # Executable installation paths
+│       ├── setup.py                       # Package build configuration, launch files and node entry points
+│       ├── LICENSE                        # License file
+│
+├── worlds/                                # Gazebo simulation environments
+│   └── Silverton/                         # Mountain environment and its resources
+│       ├── mesh/                          # Terrain map images
+│       │   ├── aerial.png                 # Terrain color texture
+│       │   ├── height_map.png             # Height map used for terrain geometry
+│       │   └── normal_map.png             # Normal map used for lighting
+│       ├── LICENSE-PX4-GAZEBO-MODELS      # License for reused world assets
+│       ├── THIRD_PARTY.md                 # Sources and licenses of worlds and models
+│       ├── default.sdf                    # Default flat environment
+│       ├── forest.sdf                     # Environment populated with grass and trees
+│       ├── walls.sdf                      # Area with wall geometry
+│       ├── Silverton.world                # Physics, lighting, sensors and terrain height map
+│       └── model.config                   # Silverton resource metadata
+│
+├── .gitignore                             # Git ignore rules
+├── compose.yaml                           # Docker Compose configuration
+├── Dockerfile                             # Container image definition
+├── Dockerfile.dockerignore                # Files excluded from the Docker build context
+├── LICENSE                                # License file
+└── README.md                              # Project overview and usage instructions
 ```
+
 
 ## Architecture
 
 ```mermaid
-flowchart TB
-    QGC["QGroundControl<br/>Mission Planning"]
-    PX4["PX4 Autopilot<br/>Flight Control"]
-    GZ["Gazebo Simulation"]
-    LIDAR["LiDAR Sensor"]
-    BRIDGE["ros_gz_bridge"]
-    ROS["ROS 2"]
-    PC["Point Cloud Processing"]
-    OCTO["OctoMap"]
-    RVIZ["RViz2"]
-    MAP["3D Map (.ot)"]
-
-    QGC -->|Mission Plan| PX4
-    PX4 -->|Control| GZ
-    GZ --> LIDAR
-    LIDAR --> BRIDGE
-    BRIDGE -->|PointCloud2| ROS
-    ROS --> PC
-    PC --> OCTO
-    OCTO --> RVIZ
-    OCTO --> MAP
+flowchart LR
+    M["Миссия .plan"] --> Q["QGroundControl"]
+    Q -->|"MAVLink"| P["PX4 SITL"]
+    P <-->|"Датчики и команды двигателям"| G["Gazebo · мир и x500_custom"]
+    G -->|"GPU LiDAR · PointCloudPacked"| B["ros_gz_bridge"]
+    B -->|"/lidar/points · PointCloud2"| F["cloud_filter"]
+    F -->|"/mapping/points_filtered"| O["octomap_server · 0,20 м"]
+    G -->|"Поза модели · время симуляции"| T["TF2 и /clock"]
+    T --> O
+    O -->|"После посадки"| S["maps - файл .ot"]
+    S --> V["RViz 2"]
 ```
 
 ...
@@ -157,8 +230,6 @@ The project includes four Gazebo worlds for simulation:
 | `walls` | Test scene with four box obstacles for mapping and obstacle-clearance experiments. |
 | `Silverton` | Terrain world used for the Silverton survey mission. |
 
-Example OctoMap files are provided in `results/`: `forest_footprint_01.ot.gz` and `walls_demo_01.ot.gz`.
-
 + добавить картинки
 
 ## Missions
@@ -182,8 +253,10 @@ The `src/` directory contains two ROS 2 Python packages:
 
 | Package | Purpose |
 |---|---|
-| `nmvr_lidar_mapping` | Bridges Gazebo simulation data into ROS 2, publishes drone transforms, filters LiDAR point clouds, and builds 3D occupancy maps with OctoMap. |
-| `coverage_planner` | Generates a grid-based coverage route around configured rectangular obstacles and publishes the path, planning grid, and visualization markers for RViz. |
+| [`nmvr_lidar_mapping`](src/nmvr_lidar_mapping/README.md) | Integrates Gazebo simulation data with ROS 2, publishes drone transforms, filters LiDAR point clouds, and generates 3D occupancy maps using OctoMap. |
+| [`coverage_planner`](src/coverage_planner/README.md) | Generates grid-based coverage paths around configured rectangular obstacles using A* path planning and publishes the resulting path, planning grid, and visualization markers for RViz. |
+
+> coverage_planner — a separate planning prototype. This package is not integrated into the project's main scanning workflow and is not used to generate or execute flight missions for terrain scanning. It was developed as an experimental implementation of grid-based coverage path planning.
 
 ## Prerequisites
 

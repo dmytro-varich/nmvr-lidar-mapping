@@ -1,0 +1,14 @@
+services:
+  ros2_jazzy:
+    hostname: "${NMVR_X11_HOSTNAME:?Run ./scripts/container.sh up from your Linux desktop}"
+    environment:
+      NMVR_HOST_PLATFORM: linux
+      XAUTHORITY: /tmp/nmvr.Xauthority
+    volumes:
+      - /tmp/.X11-unix:/tmp/.X11-unix:ro
+      - type: bind
+        source: "${NMVR_XAUTHORITY:?Run ./scripts/container.sh up from your Linux desktop}"
+        target: /tmp/nmvr.Xauthority
+        read_only: true
+        bind:
+          create_host_path: false

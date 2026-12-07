@@ -1,0 +1,11 @@
+.git
+.idea
+.vscode
+build
+install
+log
+maps
+worlds
+missions
+**/__pycache__
+**/*.pyc
